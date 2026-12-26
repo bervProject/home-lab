@@ -118,8 +118,11 @@ public sealed class ApiEndpointTests : IDisposable
 
         // Traversal out of the volume and relative paths are refused.
         var root = Path.GetPathRoot(_data)!;
-        var outside = OperatingSystem.IsWindows() ? @"\\?\C:\Windows" : "/proc/../../x/../..";
-        Assert.Equal(HttpStatusCode.Forbidden, (await api.GetAsync("/api/fs?path=" + Uri.EscapeDataString(outside))).StatusCode);
+        // On Linux "/" is itself a volume, so no absolute path lies outside every volume.
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await api.GetAsync("/api/fs?path=" + Uri.EscapeDataString(@"\\?\C:\Windows"))).StatusCode);
+        }
         Assert.Equal(HttpStatusCode.Forbidden, (await api.GetAsync("/api/fs?path=" + Uri.EscapeDataString("relative/dir"))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await api.GetAsync("/api/fs?path=" + Uri.EscapeDataString(root))).StatusCode);
     }

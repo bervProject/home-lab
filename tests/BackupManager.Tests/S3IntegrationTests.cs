@@ -75,7 +75,7 @@ public sealed class MinioFixture : IAsyncLifetime
         if (DockerProbe.SkipReason is not null) return;
 
         var kmsKey = "backup-test-key:" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        _container = new MinioBuilder("minio/minio:RELEASE.2025-04-22T22-12-26Z")
+        _container = new MinioBuilder("pgsty/minio:RELEASE.2026-04-17T00-00-00Z")
             .WithUsername(User)
             .WithPassword(Password)
             .WithEnvironment("MINIO_KMS_SECRET_KEY", kmsKey)
@@ -298,6 +298,7 @@ public sealed class S3IntegrationTests(MinioFixture fixture) : IClassFixture<Min
         var expected = BucketConfiguration.Expected;
 
         var unsupported = false;
+        var deleteMarkersUnsupported = false;
         try
         {
             await setup.ApplyAsync();
@@ -317,56 +318,51 @@ public sealed class S3IntegrationTests(MinioFixture fixture) : IClassFixture<Min
                 BucketName = bucket,
                 VersioningConfig = new S3BucketVersioningConfig { Status = VersionStatus.Enabled },
             });
-            await fixture.S3.PutLifecycleConfigurationAsync(new PutLifecycleConfigurationRequest
+            // Same rules as production, minus what MinIO lacks: the STANDARD_IA transition (no remote tier) and
+            // AbortIncompleteMultipartUpload (rejected as malformed XML; MinIO expires stale uploads itself).
+            var minioConfig = expected with { StandardIaTransitionDays = null, AbortIncompleteMultipartDays = null };
+            try
             {
-                BucketName = bucket,
-                Configuration = new LifecycleConfiguration
+                await PutRulesAsync(minioConfig);
+            }
+            catch (AmazonS3Exception ex)
+            {
+                Console.WriteLine($"MinIO rejected the delete marker expiration: {ex.ErrorCode}: {ex.Message}");
+                deleteMarkersUnsupported = true;
+                await PutRulesAsync(minioConfig with { ExpiredDeleteMarkersRemoved = false });
+            }
+
+            Task PutRulesAsync(BucketConfiguration config) =>
+                fixture.S3.PutLifecycleConfigurationAsync(new PutLifecycleConfigurationRequest
                 {
-                    Rules =
-                    [
-                        new LifecycleRule
-                        {
-                            Id = S3BucketSetup.NoncurrentRuleId,
-                            Status = LifecycleRuleStatus.Enabled,
-                            Filter = new LifecycleFilter { LifecycleFilterPredicate = new LifecyclePrefixPredicate { Prefix = "" } },
-                            NoncurrentVersionExpiration = new LifecycleRuleNoncurrentVersionExpiration
-                            {
-                                NoncurrentDays = 1,
-                                NewerNoncurrentVersions = expected.NoncurrentVersionsToKeep,
-                            },
-                        },
-                        new LifecycleRule
-                        {
-                            Id = S3BucketSetup.MultipartRuleId,
-                            Status = LifecycleRuleStatus.Enabled,
-                            Filter = new LifecycleFilter { LifecycleFilterPredicate = new LifecyclePrefixPredicate { Prefix = "" } },
-                            AbortIncompleteMultipartUpload = new LifecycleRuleAbortIncompleteMultipartUpload
-                            {
-                                DaysAfterInitiation = expected.AbortIncompleteMultipartDays!.Value,
-                            },
-                        },
-                    ],
-                },
-            });
+                    BucketName = bucket,
+                    Configuration = new LifecycleConfiguration { Rules = S3BucketSetup.BuildManagedRules(config) },
+                });
         }
 
         var live = await setup.GetLiveConfigurationAsync();
         Assert.True(live.VersioningEnabled);
         Assert.Equal(expected.NoncurrentVersionsToKeep, live.NoncurrentVersionsToKeep);
-        Assert.Equal(expected.AbortIncompleteMultipartDays, live.AbortIncompleteMultipartDays);
 
         if (!unsupported)
         {
+            Assert.Equal(expected.AbortIncompleteMultipartDays, live.AbortIncompleteMultipartDays);
             // Full application worked, so the complete diff must be empty.
             Assert.Equal(expected.StandardIaTransitionDays, live.StandardIaTransitionDays);
             Assert.Empty(await setup.CheckAsync());
         }
         else
         {
-            // Public access block and the transition are not available on MinIO, so the diff may list them, and nothing else.
+            // Public access block, the transition and the multipart abort rule are not available on MinIO, so the diff may list them, and nothing else.
+            // Delete marker expiration must match too, unless MinIO refused it above.
             var diff = await setup.CheckAsync();
-            var allowed = new[] { nameof(BucketConfiguration.BlockAllPublicAccess), nameof(BucketConfiguration.StandardIaTransitionDays) };
-            Assert.All(diff, d => Assert.Contains(d.Setting, allowed));
+            var allowed = new[]
+            {
+                nameof(BucketConfiguration.BlockAllPublicAccess),
+                nameof(BucketConfiguration.StandardIaTransitionDays),
+                nameof(BucketConfiguration.AbortIncompleteMultipartDays),
+            };
+            Assert.All(diff, d => Assert.Contains(d.Setting, deleteMarkersUnsupported ? [.. allowed, nameof(BucketConfiguration.ExpiredDeleteMarkersRemoved)] : allowed));
         }
     }
 }

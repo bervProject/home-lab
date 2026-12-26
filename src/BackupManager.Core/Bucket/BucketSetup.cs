@@ -138,8 +138,9 @@ public sealed class S3BucketSetup(IAmazonS3 s3, string bucketName) : IBucketSetu
             var p = response.PublicAccessBlockConfiguration;
             return p is { BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true };
         }
-        catch (AmazonS3Exception ex) when (ex.ErrorCode == "NoSuchPublicAccessBlockConfiguration")
+        catch (AmazonS3Exception ex) when (ex.ErrorCode is "NoSuchPublicAccessBlockConfiguration" or "NotImplemented")
         {
+            // NotImplemented: S3-compatible stores such as MinIO lack the API, so public access is not blocked by it.
             return false;
         }
     }
