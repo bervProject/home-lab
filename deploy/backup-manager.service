@@ -1,0 +1,33 @@
+[Unit]
+Description=Local Disk Backup Manager
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+[Service]
+# Type=notify works because the host calls UseSystemd().
+Type=notify
+ExecStart=/opt/backup-manager/BackupManager.Host
+WorkingDirectory=/opt/backup-manager
+User=backupmanager
+Group=backupmanager
+Restart=on-failure
+RestartSec=10
+SyslogIdentifier=backup-manager
+
+Environment=DOTNET_ENVIRONMENT=Production
+Environment=ASPNETCORE_ENVIRONMENT=Production
+# Adjust to your layout. The database and key files live under the data directory.
+# Environment=BackupManager__DatabasePath=/var/lib/backup-manager/backup.db
+# Environment=BackupManager__KeyDirectory=/var/lib/backup-manager/keys
+# Serve the dashboard from another directory instead of wwwroot:
+# Environment=BackupManager__DashboardDirectory=/opt/backup-manager/wwwroot
+
+# Hardening. Add ReadOnlyPaths= for each directory that is backed up (the service only reads them).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/backup-manager
+
+[Install]
+WantedBy=multi-user.target

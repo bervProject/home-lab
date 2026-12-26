@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BackupManager.Core/BackupManager.Core.csproj" />
+    <Project Path="src/BackupManager.Host/BackupManager.Host.csproj" />
+    <Project Path="src/BackupManager.Restore/BackupManager.Restore.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BackupManager.Tests/BackupManager.Tests.csproj" />
+  </Folder>
+</Solution>
