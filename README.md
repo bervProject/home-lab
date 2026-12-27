@@ -43,6 +43,8 @@ The full requirements and design are in [.kiro/specs/local-disk-backup-manager](
 
 3. Open <http://127.0.0.1:5080>. On first visit, set the password (at least 12 characters). Then configure the bucket in the dashboard.
 
+To run both with restart-on-change, use `./scripts/dev.ps1` (options: `-Port`, `-NoWatch`) and open <http://localhost:5173>.
+
 For dashboard development, run the host with `dotnet run --project src/BackupManager.Host` and, in `src/dashboard`, `npm run dev`. The Vite dev server on port 5173 proxies `/api` and `/hubs` to `http://127.0.0.1:5080` (override with `BACKEND_URL`).
 
 ## Configuration
