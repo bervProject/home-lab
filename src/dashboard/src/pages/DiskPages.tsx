@@ -1,4 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
 import { useAuth } from '../auth/AuthContext';
 import type { VolumeInfo } from '../api/types';
 
@@ -41,6 +53,9 @@ export function formatBytes(n: number): string {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+// Lets wide tables scroll horizontally on small screens instead of overflowing the page.
+const scrollSx = { overflowX: 'auto' } as const;
+
 export function VolumesPage() {
   const { api } = useAuth();
   const [volumes, setVolumes] = useState<VolumeInfo[] | null>(null);
@@ -71,41 +86,43 @@ export function VolumesPage() {
 
   return (
     <section>
-      <h2>Volumes</h2>
-      {error && <p role="alert">{error}</p>}
+      <Typography variant="h5" component="h2" gutterBottom>Volumes</Typography>
+      {error && <Alert severity="error" role="alert" sx={{ mb: 2 }}>{error}</Alert>}
       {volumes === null ? (
-        !error && <p role="status">Loading…</p>
+        !error && <Typography role="status">Loading…</Typography>
       ) : volumes.length === 0 ? (
-        <p>No volumes found.</p>
+        <Typography>No volumes found.</Typography>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Label</th>
-              <th>Mount path</th>
-              <th>Free</th>
-              <th>Total</th>
-              <th>External</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {volumes.map((v) => (
-              <tr key={v.fsUuid}>
-                <td>{v.label || '(no label)'}</td>
-                <td>{v.mountPath}</td>
-                <td>{formatBytes(v.freeBytes)}</td>
-                <td>{formatBytes(v.totalBytes)}</td>
-                <td>{v.isExternal ? 'External' : 'Internal'}</td>
-                <td>
-                  <button type="button" onClick={() => mark(v)}>
-                    {v.isExternal ? 'Mark internal' : 'Mark external'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <TableContainer component={Paper} sx={scrollSx}>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>Label</TableCell>
+                <TableCell>Mount path</TableCell>
+                <TableCell>Free</TableCell>
+                <TableCell>Total</TableCell>
+                <TableCell>External</TableCell>
+                <TableCell />
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {volumes.map((v) => (
+                <TableRow key={v.fsUuid}>
+                  <TableCell>{v.label || '(no label)'}</TableCell>
+                  <TableCell>{v.mountPath}</TableCell>
+                  <TableCell>{formatBytes(v.freeBytes)}</TableCell>
+                  <TableCell>{formatBytes(v.totalBytes)}</TableCell>
+                  <TableCell>{v.isExternal ? 'External' : 'Internal'}</TableCell>
+                  <TableCell>
+                    <Button type="button" variant="outlined" size="small" onClick={() => mark(v)}>
+                      {v.isExternal ? 'Mark internal' : 'Mark external'}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
     </section>
   );
@@ -173,60 +190,70 @@ export function BrowserPage() {
 
   return (
     <section>
-      <h2>Browser</h2>
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-      <p>
-        Location: <code>{listing?.path ?? 'All volumes'}</code>{' '}
+      <Typography variant="h5" component="h2" gutterBottom>Browser</Typography>
+      {error && <Alert severity="error" role="alert" sx={{ mb: 2 }}>{error}</Alert>}
+      {notice && <Alert severity="success" role="status" sx={{ mb: 2 }}>{notice}</Alert>}
+      <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
+        <Typography component="span">
+          Location: <code>{listing?.path ?? 'All volumes'}</code>
+        </Typography>
         {listing?.path && (
           <>
-            <button type="button" onClick={() => open(parent)}>Up</button>{' '}
-            <button type="button" onClick={scan}>Scan this folder</button>
+            <Button type="button" variant="outlined" size="small" onClick={() => open(parent)}>Up</Button>
+            <Button type="button" variant="contained" size="small" onClick={scan}>Scan this folder</Button>
           </>
         )}
-      </p>
+      </Stack>
       {listing && (
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Size</th>
-            </tr>
-          </thead>
-          <tbody>
-            {listing.entries.map((e) => {
-              const s = sizes[e.path];
-              return (
-                <tr key={e.path}>
-                  <td>
-                    {e.isDirectory && !e.isLink ? (
-                      <button type="button" onClick={() => open(e.path)}>{e.name}/</button>
-                    ) : (
-                      e.name
-                    )}
-                  </td>
-                  <td>
-                    {!e.isDirectory ? (
-                      e.size == null ? '' : formatBytes(e.size)
-                    ) : e.path === listing.path || listing.path === null ? (
-                      ''
-                    ) : s === 'busy' ? (
-                      'Calculating…'
-                    ) : s !== undefined ? (
-                      formatBytes(s)
-                    ) : (
-                      <button type="button" onClick={() => calculate(e.path)} aria-label={`Calculate size of ${e.name}`}>
-                        Calculate size
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <TableContainer component={Paper} sx={scrollSx}>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>Name</TableCell>
+                <TableCell>Size</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {listing.entries.map((e) => {
+                const s = sizes[e.path];
+                return (
+                  <TableRow key={e.path}>
+                    <TableCell>
+                      {e.isDirectory && !e.isLink ? (
+                        <Button type="button" size="small" onClick={() => open(e.path)}>{e.name}/</Button>
+                      ) : (
+                        e.name
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {!e.isDirectory ? (
+                        e.size == null ? '' : formatBytes(e.size)
+                      ) : e.path === listing.path || listing.path === null ? (
+                        ''
+                      ) : s === 'busy' ? (
+                        'Calculating…'
+                      ) : s !== undefined ? (
+                        formatBytes(s)
+                      ) : (
+                        <Button
+                          type="button"
+                          size="small"
+                          variant="outlined"
+                          onClick={() => calculate(e.path)}
+                          aria-label={`Calculate size of ${e.name}`}
+                        >
+                          Calculate size
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
       )}
-      {listing?.truncated && <p>Only the first entries are shown.</p>}
+      {listing?.truncated && <Typography sx={{ mt: 1 }}>Only the first entries are shown.</Typography>}
     </section>
   );
 }
@@ -270,20 +297,20 @@ export function DuplicatesPage() {
 
   return (
     <section>
-      <h2>Duplicates</h2>
-      <p>
-        <button type="button" onClick={startScan}>Start scan</button>{' '}
-        <button type="button" onClick={load} disabled={busy}>
+      <Typography variant="h5" component="h2" gutterBottom>Duplicates</Typography>
+      <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+        <Button type="button" variant="outlined" onClick={startScan}>Start scan</Button>
+        <Button type="button" variant="contained" onClick={load} disabled={busy}>
           {busy ? 'Analyzing…' : 'Find duplicates'}
-        </button>
-      </p>
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+        </Button>
+      </Stack>
+      {error && <Alert severity="error" role="alert" sx={{ mb: 2 }}>{error}</Alert>}
+      {notice && <Alert severity="success" role="status" sx={{ mb: 2 }}>{notice}</Alert>}
       {result && (
         <>
-          <p>
+          <Typography>
             {result.sets.length} duplicate set(s). Reclaimable: <strong>{formatBytes(result.totalReclaimableBytes)}</strong>
-          </p>
+          </Typography>
           {result.warnings?.length > 0 && (
             <ul aria-label="Warnings">
               {result.warnings.map((w) => (
@@ -292,16 +319,16 @@ export function DuplicatesPage() {
             </ul>
           )}
           {result.sets.map((s) => (
-            <article key={s.sha256}>
-              <h3>
+            <Box component="article" key={s.sha256} sx={{ mt: 2, ...scrollSx }}>
+              <Typography variant="h6" component="h3">
                 {formatBytes(s.size)} × {s.files.length} files, {formatBytes(s.reclaimableBytes)} reclaimable
-              </h3>
+              </Typography>
               <ul>
                 {s.files.map((f) => (
                   <li key={f.path}>{f.path}</li>
                 ))}
               </ul>
-            </article>
+            </Box>
           ))}
         </>
       )}

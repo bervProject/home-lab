@@ -1,4 +1,11 @@
 import { useState, type FormEvent } from 'react';
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import type { RestoreRequest } from '../api/adminTypes';
 import { useAuth } from '../auth/AuthContext';
 import { useAction } from './useAction';
@@ -25,24 +32,42 @@ export function RestorePage() {
 
   return (
     <section>
-      <h2>Restore</h2>
+      <Typography variant="h5" component="h2" gutterBottom>Restore</Typography>
       <form onSubmit={onSubmit} aria-label="Restore form">
-        <label>Object key <input value={objectKey} onChange={(e) => setObjectKey(e.target.value)} required /></label>
-        <label>Destination path (new file inside a known volume)
-          <input value={outputPath} onChange={(e) => setOutputPath(e.target.value)} required />
-        </label>
-        <label>
-          <input type="checkbox" checked={encrypted} onChange={(e) => setEncrypted(e.target.checked)} /> Object is client-side encrypted
-        </label>
-        {encrypted && (
-          <label>Master key (leave empty to use the stored key)
-            <input type="password" autoComplete="off" value={masterKey} onChange={(e) => setMasterKey(e.target.value)} />
-          </label>
-        )}
-        <button type="submit" disabled={action.busy}>Restore</button>
+        <Stack spacing={2} sx={{ maxWidth: 560, alignItems: 'flex-start' }}>
+          <TextField
+            label="Object key"
+            value={objectKey}
+            onChange={(e) => setObjectKey(e.target.value)}
+            slotProps={{ htmlInput: { required: true } }}
+            fullWidth
+          />
+          <TextField
+            label="Destination path (new file inside a known volume)"
+            value={outputPath}
+            onChange={(e) => setOutputPath(e.target.value)}
+            slotProps={{ htmlInput: { required: true } }}
+            fullWidth
+          />
+          <FormControlLabel
+            control={<Checkbox checked={encrypted} onChange={(e) => setEncrypted(e.target.checked)} />}
+            label="Object is client-side encrypted"
+          />
+          {encrypted && (
+            <TextField
+              label="Master key (leave empty to use the stored key)"
+              type="password"
+              autoComplete="off"
+              value={masterKey}
+              onChange={(e) => setMasterKey(e.target.value)}
+              fullWidth
+            />
+          )}
+          <Button type="submit" variant="contained" disabled={action.busy}>Restore</Button>
+        </Stack>
       </form>
-      {action.error && <p role="alert">{action.error}</p>}
-      {restoredTo && <p role="status">Restored to {restoredTo}</p>}
+      {action.error && <Alert severity="error" role="alert" sx={{ mt: 2 }}>{action.error}</Alert>}
+      {restoredTo && <Alert severity="success" role="status" sx={{ mt: 2 }}>Restored to {restoredTo}</Alert>}
     </section>
   );
 }

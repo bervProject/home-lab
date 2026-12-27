@@ -1,4 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { ENCRYPTION_MODES, type DryRunResult, type EncryptionMode, type Rule, type RuleRequest } from '../api/adminTypes';
 import { useAuth } from '../auth/AuthContext';
 import { errorText, useAction } from './useAction';
@@ -105,71 +119,123 @@ export function RulesPage() {
 
   return (
     <section>
-      <h2>Rules</h2>
-      {loadError && <p role="alert">{loadError}</p>}
-      {save.error && <p role="alert">{save.error}</p>}
-      {dry.error && <p role="alert">{dry.error}</p>}
+      <Typography variant="h5" component="h2" gutterBottom>Rules</Typography>
+      {loadError && <Alert severity="error" role="alert" sx={{ mb: 2 }}>{loadError}</Alert>}
+      {save.error && <Alert severity="error" role="alert" sx={{ mb: 2 }}>{save.error}</Alert>}
+      {dry.error && <Alert severity="error" role="alert" sx={{ mb: 2 }}>{dry.error}</Alert>}
 
       {editingId === null && (
-        <>
-          <button type="button" onClick={() => edit(null)}>New rule</button>
-          <table>
-            <thead>
-              <tr><th>Name</th><th>Sources</th><th>Schedule</th><th>Encryption</th><th>Actions</th></tr>
-            </thead>
-            <tbody>
-              {rules.map((r) => (
-                <tr key={r.id}>
-                  <td>{r.name}</td>
-                  <td>{r.roots.map((x) => x.path ?? `${x.relRoot} (volume offline)`).join(', ')}</td>
-                  <td>{r.cron ?? 'manual'}</td>
-                  <td>{r.encryptionMode}</td>
-                  <td>
-                    <button type="button" onClick={() => edit(r)}>Edit {r.name}</button>{' '}
-                    <button type="button" disabled={dry.busy} onClick={() => onDryRun(r.id)}>Dry run {r.name}</button>{' '}
-                    <button type="button" onClick={() => onDelete(r)}>Delete {r.name}</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+          <Button type="button" variant="contained" onClick={() => edit(null)}>New rule</Button>
+          <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Name</TableCell>
+                  <TableCell>Sources</TableCell>
+                  <TableCell>Schedule</TableCell>
+                  <TableCell>Encryption</TableCell>
+                  <TableCell>Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rules.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell>{r.name}</TableCell>
+                    <TableCell>{r.roots.map((x) => x.path ?? `${x.relRoot} (volume offline)`).join(', ')}</TableCell>
+                    <TableCell>{r.cron ?? 'manual'}</TableCell>
+                    <TableCell>{r.encryptionMode}</TableCell>
+                    <TableCell>
+                      <Stack direction="row" spacing={1}>
+                        <Button type="button" size="small" onClick={() => edit(r)}>Edit {r.name}</Button>
+                        <Button type="button" size="small" disabled={dry.busy} onClick={() => onDryRun(r.id)}>Dry run {r.name}</Button>
+                        <Button type="button" size="small" color="error" onClick={() => onDelete(r)}>Delete {r.name}</Button>
+                      </Stack>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
           {preview && <DryRunPreview result={preview.result} name={rules.find((r) => r.id === preview.ruleId)?.name ?? ''} />}
-        </>
+        </Stack>
       )}
 
       {editingId !== null && (
         <form onSubmit={onSubmit} aria-label="Rule form">
-          <label>Name <input value={form.name} onChange={(e) => set('name', e.target.value)} required /></label>
-          <label>Sources (one folder per line)
-            <textarea value={form.roots} onChange={(e) => set('roots', e.target.value)} rows={3} />
-          </label>
-          <label>Include patterns (one per line)
-            <textarea value={form.includes} onChange={(e) => set('includes', e.target.value)} rows={2} />
-          </label>
-          <label>Exclude patterns (one per line)
-            <textarea value={form.excludes} onChange={(e) => set('excludes', e.target.value)} rows={2} />
-          </label>
-          <label>Schedule (cron, empty for manual only)
-            <input value={form.cron} onChange={(e) => set('cron', e.target.value)} placeholder="0 2 * * *" />
-          </label>
-          <label><input type="checkbox" checked={form.watchEnabled} onChange={(e) => set('watchEnabled', e.target.checked)} /> Watch for changes</label>
-          <label><input type="checkbox" checked={form.catchUp} onChange={(e) => set('catchUp', e.target.checked)} /> Catch up missed runs</label>
-          <label>Encryption
-            <select value={form.encryptionMode} onChange={(e) => set('encryptionMode', e.target.value as EncryptionMode)}>
+          <Stack spacing={2} sx={{ maxWidth: 560, alignItems: 'flex-start' }}>
+            <TextField
+              label="Name"
+              value={form.name}
+              onChange={(e) => set('name', e.target.value)}
+              slotProps={{ htmlInput: { required: true } }}
+              fullWidth
+            />
+            <TextField
+              label="Sources (one folder per line)"
+              multiline
+              minRows={3}
+              value={form.roots}
+              onChange={(e) => set('roots', e.target.value)}
+              fullWidth
+            />
+            <TextField
+              label="Include patterns (one per line)"
+              multiline
+              minRows={2}
+              value={form.includes}
+              onChange={(e) => set('includes', e.target.value)}
+              fullWidth
+            />
+            <TextField
+              label="Exclude patterns (one per line)"
+              multiline
+              minRows={2}
+              value={form.excludes}
+              onChange={(e) => set('excludes', e.target.value)}
+              fullWidth
+            />
+            <TextField
+              label="Schedule (cron, empty for manual only)"
+              value={form.cron}
+              onChange={(e) => set('cron', e.target.value)}
+              placeholder="0 2 * * *"
+              slotProps={{ inputLabel: { shrink: true } }}
+              fullWidth
+            />
+            <FormControlLabel
+              control={<Checkbox checked={form.watchEnabled} onChange={(e) => set('watchEnabled', e.target.checked)} />}
+              label="Watch for changes"
+            />
+            <FormControlLabel
+              control={<Checkbox checked={form.catchUp} onChange={(e) => set('catchUp', e.target.checked)} />}
+              label="Catch up missed runs"
+            />
+            <TextField
+              select
+              label="Encryption"
+              value={form.encryptionMode}
+              onChange={(e) => set('encryptionMode', e.target.value as EncryptionMode)}
+              slotProps={{ select: { native: true } }}
+              fullWidth
+            >
               {ENCRYPTION_MODES.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </label>
-          <label>Destination prefix <input value={form.destPrefix} onChange={(e) => set('destPrefix', e.target.value)} /></label>
-          <button type="submit" disabled={save.busy}>Save rule</button>{' '}
-          <button type="button" onClick={() => setEditingId(null)}>Cancel</button>
-          {editingId !== 'new' && (
-            <>
-              {' '}
-              <button type="button" disabled={dry.busy} onClick={() => onDryRun(editingId)}>Preview (dry run)</button>
-              <p>The dry run plans the saved version of this rule. Save changes first.</p>
-              {preview && preview.ruleId === editingId && <DryRunPreview result={preview.result} name={form.name} />}
-            </>
-          )}
+            </TextField>
+            <TextField label="Destination prefix" value={form.destPrefix} onChange={(e) => set('destPrefix', e.target.value)} fullWidth />
+            <Stack direction="row" spacing={1}>
+              <Button type="submit" variant="contained" disabled={save.busy}>Save rule</Button>
+              <Button type="button" variant="outlined" onClick={() => setEditingId(null)}>Cancel</Button>
+              {editingId !== 'new' && (
+                <Button type="button" variant="outlined" disabled={dry.busy} onClick={() => onDryRun(editingId)}>Preview (dry run)</Button>
+              )}
+            </Stack>
+            {editingId !== 'new' && (
+              <>
+                <Typography>The dry run plans the saved version of this rule. Save changes first.</Typography>
+                {preview && preview.ruleId === editingId && <DryRunPreview result={preview.result} name={form.name} />}
+              </>
+            )}
+          </Stack>
         </form>
       )}
     </section>
@@ -178,9 +244,13 @@ export function RulesPage() {
 
 function DryRunPreview({ result, name }: { result: DryRunResult; name: string }) {
   return (
-    <section aria-label="Dry run result">
-      <h3>Dry run: {name}</h3>
-      {result.safetyStop && <p role="alert">Safety stop ({result.safetyStop.kind}): {result.safetyStop.message}</p>}
+    <Paper component="section" variant="outlined" aria-label="Dry run result" sx={{ p: 2, width: '100%' }}>
+      <Typography variant="h6" component="h3" gutterBottom>Dry run: {name}</Typography>
+      {result.safetyStop && (
+        <Alert severity="warning" role="alert" sx={{ mb: 2 }}>
+          Safety stop ({result.safetyStop.kind}): {result.safetyStop.message}
+        </Alert>
+      )}
       <ul>
         <li>{result.uploads.length} to upload</li>
         <li>{result.referenceOnly.length} reference only</li>
@@ -195,7 +265,7 @@ function DryRunPreview({ result, name }: { result: DryRunResult; name: string })
           <ul>{result.uploads.slice(0, 200).map((u) => <li key={u.contentHash + u.sourcePath}>{u.sourcePath}</li>)}</ul>
         </details>
       )}
-      <p>Nothing was uploaded or changed.</p>
-    </section>
+      <Typography>Nothing was uploaded or changed.</Typography>
+    </Paper>
   );
 }

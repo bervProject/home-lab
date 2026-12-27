@@ -1,3 +1,9 @@
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import Container from '@mui/material/Container';
+import Typography from '@mui/material/Typography';
 import { Route, Routes } from 'react-router-dom';
 import type { ApiClient } from './api/client';
 import type { HubLike } from './api/hub';
@@ -22,13 +28,25 @@ function Gate({ createConnection }: { createConnection?: () => HubLike }) {
   const { phase, error, retry } = useAuth();
   switch (phase) {
     case 'loading':
-      return <p role="status">Loading…</p>;
+      return (
+        <Box
+          role="status"
+          sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}
+        >
+          <CircularProgress size={24} aria-hidden="true" />
+          <Typography component="span">Loading…</Typography>
+        </Box>
+      );
     case 'error':
       return (
-        <main>
-          <p role="alert">{error}</p>
-          <button type="button" onClick={retry}>Retry</button>
-        </main>
+        <Container
+          component="main"
+          maxWidth="xs"
+          sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 }}
+        >
+          <Alert severity="error" role="alert">{error}</Alert>
+          <Button type="button" variant="contained" onClick={retry}>Retry</Button>
+        </Container>
       );
     case 'setup':
     case 'login':

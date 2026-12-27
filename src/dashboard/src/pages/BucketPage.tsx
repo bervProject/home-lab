@@ -1,4 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
 import type { BucketConfiguration, BucketStatus } from '../api/adminTypes';
 import { useAuth } from '../auth/AuthContext';
 import { errorText, useAction } from './useAction';
@@ -40,47 +51,58 @@ export function BucketPage() {
 
   return (
     <section>
-      <h2>Bucket</h2>
-      {loadError && <p role="alert">{loadError}</p>}
-      {apply.error && <p role="alert">{apply.error}</p>}
-      {status && !status.configured && <p>No S3 bucket is configured. Set one on the Settings page.</p>}
+      <Typography variant="h5" component="h2" gutterBottom>Bucket</Typography>
+      {loadError && <Alert severity="error" role="alert" sx={{ mb: 2 }}>{loadError}</Alert>}
+      {apply.error && <Alert severity="error" role="alert" sx={{ mb: 2 }}>{apply.error}</Alert>}
+      {status && !status.configured && (
+        <Typography sx={{ mb: 2 }}>No S3 bucket is configured. Set one on the Settings page.</Typography>
+      )}
       {status?.configured && (
-        <>
-          <p>Bucket: <strong>{status.bucket}</strong></p>
-          <table>
-            <thead>
-              <tr><th>Setting</th><th>Expected</th><th>Actual</th><th>Status</th></tr>
-            </thead>
-            <tbody>
-              {SETTINGS.map(({ key, label }) => {
-                const diff = status.differences.find((d) => d.setting.toLowerCase() === key.toLowerCase());
-                return (
-                  <tr key={key}>
-                    <td>{label}</td>
-                    <td>{show(status.expected[key])}</td>
-                    <td>{status.live ? show(status.live[key]) : 'unknown'}</td>
-                    <td>{diff ? 'Differs' : 'OK'}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <Stack spacing={2} sx={{ mb: 2, alignItems: 'flex-start' }}>
+          <Typography>Bucket: <strong>{status.bucket}</strong></Typography>
+          <TableContainer component={Paper} sx={{ overflowX: 'auto' }}>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Setting</TableCell>
+                  <TableCell>Expected</TableCell>
+                  <TableCell>Actual</TableCell>
+                  <TableCell>Status</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {SETTINGS.map(({ key, label }) => {
+                  const diff = status.differences.find((d) => d.setting.toLowerCase() === key.toLowerCase());
+                  return (
+                    <TableRow key={key}>
+                      <TableCell>{label}</TableCell>
+                      <TableCell>{show(status.expected[key])}</TableCell>
+                      <TableCell>{status.live ? show(status.live[key]) : 'unknown'}</TableCell>
+                      <TableCell>{diff ? 'Differs' : 'OK'}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
           {status.differences.length === 0 ? (
-            <p>The bucket matches the expected configuration.</p>
+            <Typography>The bucket matches the expected configuration.</Typography>
           ) : (
             <>
-              <h3>Differences</h3>
+              <Typography variant="h6" component="h3">Differences</Typography>
               <ul aria-label="Differences">
                 {status.differences.map((d) => (
                   <li key={d.setting}>{d.setting}: expected {d.expected}, actual {d.actual}</li>
                 ))}
               </ul>
-              <button type="button" disabled={apply.busy} onClick={onApply}>Apply expected configuration</button>
+              <Button type="button" variant="contained" disabled={apply.busy} onClick={onApply}>
+                Apply expected configuration
+              </Button>
             </>
           )}
-        </>
+        </Stack>
       )}
-      <button type="button" onClick={() => void load()}>Refresh</button>
+      <Button type="button" variant="outlined" onClick={() => void load()}>Refresh</Button>
     </section>
   );
 }

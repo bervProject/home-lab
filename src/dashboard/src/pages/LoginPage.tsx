@@ -1,4 +1,12 @@
 import { useState, type FormEvent } from 'react';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Container from '@mui/material/Container';
+import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 
@@ -35,38 +43,52 @@ export function LoginPage({ mode }: { mode: 'setup' | 'login' }) {
   }
 
   return (
-    <main className="login">
-      <h1>Backup Manager</h1>
-      <form onSubmit={submit} aria-label={isSetup ? 'Set password' : 'Sign in'}>
-        <h2>{isSetup ? 'Create a password' : 'Sign in'}</h2>
-        {isSetup && <p>Choose a password of at least {MIN_PASSWORD_LENGTH} characters to protect this dashboard.</p>}
-        <label>
-          Password
-          <input
-            type="password"
-            autoComplete={isSetup ? 'new-password' : 'current-password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
-        {isSetup && (
-          <label>
-            Confirm password
-            <input
+    <Container component="main" maxWidth="xs" sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', py: 4 }}>
+      <Paper sx={{ p: 4, width: '100%' }} elevation={3}>
+        <Typography component="h1" variant="h4" gutterBottom>
+          Backup Manager
+        </Typography>
+        <Box component="form" onSubmit={submit} aria-label={isSetup ? 'Set password' : 'Sign in'}>
+          <Stack spacing={2}>
+            <Typography component="h2" variant="h6">
+              {isSetup ? 'Create a password' : 'Sign in'}
+            </Typography>
+            {isSetup && (
+              <Typography variant="body2" color="text.secondary">
+                Choose a password of at least {MIN_PASSWORD_LENGTH} characters to protect this dashboard.
+              </Typography>
+            )}
+            <TextField
+              label="Password"
               type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              required
+              autoComplete={isSetup ? 'new-password' : 'current-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              slotProps={{ htmlInput: { required: true } }}
+              fullWidth
             />
-          </label>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>
-          {isSetup ? 'Set password' : 'Sign in'}
-        </button>
-      </form>
-    </main>
+            {isSetup && (
+              <TextField
+                label="Confirm password"
+                type="password"
+                autoComplete="new-password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                slotProps={{ htmlInput: { required: true } }}
+                fullWidth
+              />
+            )}
+            {error && (
+              <Alert severity="error" role="alert">
+                {error}
+              </Alert>
+            )}
+            <Button type="submit" variant="contained" disabled={busy}>
+              {isSetup ? 'Set password' : 'Sign in'}
+            </Button>
+          </Stack>
+        </Box>
+      </Paper>
+    </Container>
   );
 }

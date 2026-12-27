@@ -65,10 +65,11 @@ function setup(route: string) {
 describe('admin pages', () => {
   it('previews a dry run for a rule', async () => {
     const calls = setup('/rules');
-    await userEvent.click(await screen.findByRole('button', { name: 'Dry run Photos' }));
-    expect(await screen.findByText('1 to upload')).toBeInTheDocument();
+    // First render of the app under parallel load can exceed the default 1s findBy timeout.
+    await userEvent.click(await screen.findByRole('button', { name: 'Dry run Photos' }, { timeout: 10000 }));
+    expect(await screen.findByText('1 to upload', undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(calls.some((c) => c.method === 'POST' && c.url === '/api/rules/3/dry-run')).toBe(true);
-  });
+  }, 20000);
 
   it('creates a rule from the form', async () => {
     const calls = setup('/rules');

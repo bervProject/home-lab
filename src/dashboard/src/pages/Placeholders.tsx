@@ -1,8 +1,10 @@
+import Typography from '@mui/material/Typography';
+
 function Placeholder({ title }: { title: string }) {
   return (
     <section>
-      <h2>{title}</h2>
-      <p>Coming soon.</p>
+      <Typography variant="h5" component="h2" gutterBottom>{title}</Typography>
+      <Typography>Coming soon.</Typography>
     </section>
   );
 }
