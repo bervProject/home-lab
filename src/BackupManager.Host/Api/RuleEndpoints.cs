@@ -19,14 +19,16 @@ internal static class RuleEndpoints
         bool WatchEnabled = false,
         bool CatchUp = false,
         EncryptionMode EncryptionMode = EncryptionMode.SseS3,
-        string? DestPrefix = null);
+        string? DestPrefix = null,
+        bool? SkipVcs = null,
+        bool? RespectIgnoreFiles = null);
 
     public sealed record RuleRootDto(long VolumeId, string FsUuid, string RelRoot, string? Path);
     public sealed record LastJobDto(long Id, JobState State, DateTime? FinishedAt, string? Error);
     public sealed record RuleDto(
         long Id, string Name, IReadOnlyList<RuleRootDto> Roots, IReadOnlyList<string> Includes, IReadOnlyList<string> Excludes,
         string? Cron, bool WatchEnabled, bool CatchUp, EncryptionMode EncryptionMode, string DestPrefix,
-        LastJobDto? LastJob, DateTime? NextRunUtc);
+        LastJobDto? LastJob, DateTime? NextRunUtc, bool SkipVcs, bool RespectIgnoreFiles);
 
     public sealed record SafetyStopDto(string Kind, string Message);
     public sealed record UploadDto(string ContentHash, string SourcePath);
@@ -98,7 +100,8 @@ internal static class RuleEndpoints
     }
 
     private static BackupRuleInput ToInput(RuleRequest r) => new(
-        r.Name ?? "", r.Roots ?? [], r.Includes, r.Excludes, r.Cron, r.WatchEnabled, r.CatchUp, r.EncryptionMode, r.DestPrefix ?? "");
+        r.Name ?? "", r.Roots ?? [], r.Includes, r.Excludes, r.Cron, r.WatchEnabled, r.CatchUp, r.EncryptionMode, r.DestPrefix ?? "",
+        r.SkipVcs, r.RespectIgnoreFiles);
 
     private static async Task<IReadOnlyList<RuleDto>> ToDtosAsync(
         IReadOnlyList<BackupRule> rules, IDbContextFactory<BackupDbContext> factory, IVolumeProvider volumes, CancellationToken ct)
@@ -128,7 +131,7 @@ internal static class RuleEndpoints
                 next = cron!.GetNextOccurrence(DateTime.UtcNow, TimeZoneInfo.Local);
 
             result.Add(new RuleDto(rule.Id, rule.Name, roots, rule.Includes, rule.Excludes, rule.Cron, rule.WatchEnabled,
-                rule.CatchUp, rule.EncryptionMode, rule.DestPrefix, last, next));
+                rule.CatchUp, rule.EncryptionMode, rule.DestPrefix, last, next, rule.SkipVcs, rule.RespectIgnoreFiles));
         }
         return result;
     }

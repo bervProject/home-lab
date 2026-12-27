@@ -19,6 +19,8 @@ export interface Rule {
   cron: string | null;
   watchEnabled: boolean;
   catchUp: boolean;
+  skipVcs: boolean;
+  respectIgnoreFiles: boolean;
   encryptionMode: EncryptionMode;
   destPrefix: string;
   lastJob: { id: number; state: string; finishedAt: string | null; error: string | null } | null;
@@ -33,6 +35,8 @@ export interface RuleRequest {
   cron: string | null;
   watchEnabled: boolean;
   catchUp: boolean;
+  skipVcs: boolean;
+  respectIgnoreFiles: boolean;
   encryptionMode: EncryptionMode;
   destPrefix: string;
 }

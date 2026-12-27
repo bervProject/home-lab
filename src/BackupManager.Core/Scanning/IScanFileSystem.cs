@@ -13,6 +13,17 @@ public interface IScanFileSystem
 
     /// <summary>Opens a file for reading its content.</summary>
     Stream OpenRead(string path);
+
+    /// <summary>Modification time of a file, or null when it does not exist. The default implementation lists the parent directory.</summary>
+    DateTime? GetFileMTimeUtc(string path)
+    {
+        var parent = Path.GetDirectoryName(path);
+        if (string.IsNullOrEmpty(parent)) return null;
+        var name = Path.GetFileName(path);
+        foreach (var e in ListDirectory(parent))
+            if (!e.IsDirectory && string.Equals(e.Name, name, StringComparison.Ordinal)) return e.MTimeUtc;
+        return null;
+    }
 }
 
 public sealed class PhysicalScanFileSystem : IScanFileSystem
@@ -39,6 +50,9 @@ public sealed class PhysicalScanFileSystem : IScanFileSystem
         }
         return result;
     }
+
+    public DateTime? GetFileMTimeUtc(string path) =>
+        File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
 
     public Stream OpenRead(string path) =>
         new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);

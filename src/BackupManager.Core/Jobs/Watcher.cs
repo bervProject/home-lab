@@ -1,4 +1,5 @@
 using BackupManager.Core.Data;
+using BackupManager.Core.Scanning;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -110,19 +111,19 @@ public interface IRootWatcher : IDisposable;
 
 public interface IRootWatcherFactory
 {
-    /// <summary>Starts watching <paramref name="path"/> recursively and calls <paramref name="onChange"/> for each event.</summary>
-    IRootWatcher Create(string path, Action onChange);
+    /// <summary>Starts watching <paramref name="path"/> recursively and calls <paramref name="onChange"/> with the full event path for each event (the new path for renames, an empty string for buffer errors).</summary>
+    IRootWatcher Create(string path, Action<string> onChange);
 }
 
 public sealed class FileSystemRootWatcherFactory : IRootWatcherFactory
 {
-    public IRootWatcher Create(string path, Action onChange) => new Watch(path, onChange);
+    public IRootWatcher Create(string path, Action<string> onChange) => new Watch(path, onChange);
 
     private sealed class Watch : IRootWatcher
     {
         private readonly FileSystemWatcher _fsw;
 
-        public Watch(string path, Action onChange)
+        public Watch(string path, Action<string> onChange)
         {
             _fsw = new FileSystemWatcher(path)
             {
@@ -130,13 +131,13 @@ public sealed class FileSystemRootWatcherFactory : IRootWatcherFactory
                 InternalBufferSize = 64 * 1024,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size
             };
-            FileSystemEventHandler h = (_, _) => onChange();
+            FileSystemEventHandler h = (_, e) => onChange(e.FullPath);
             _fsw.Changed += h;
             _fsw.Created += h;
             _fsw.Deleted += h;
-            _fsw.Renamed += (_, _) => onChange();
+            _fsw.Renamed += (_, e) => onChange(e.FullPath);
             // Buffer overflow means events were lost; a Job covers whatever changed.
-            _fsw.Error += (_, _) => onChange();
+            _fsw.Error += (_, _) => onChange(string.Empty);
             _fsw.EnableRaisingEvents = true;
         }
 
@@ -196,7 +197,7 @@ public sealed class Watcher : BackgroundService
         await _syncLock.WaitAsync(ct);
         try
         {
-            List<(long Id, string Signature, List<string> Paths)> wanted;
+            List<(long Id, string Signature, List<string> Paths, bool SkipVcs, bool Respect)> wanted;
             await using (var db = await _factory.CreateDbContextAsync(ct))
             {
                 var rules = await db.BackupRules.AsNoTracking().Where(r => r.WatchEnabled)
@@ -209,7 +210,7 @@ public sealed class Watcher : BackgroundService
                             ? x.Volume!.MountPath!
                             : Path.Combine(x.Volume!.MountPath!, x.RelRoot.Replace('/', Path.DirectorySeparatorChar)))
                         .Distinct().Order().ToList();
-                    return (r.Id, string.Join('\n', paths), paths);
+                    return (r.Id, string.Join('\n', paths) + $"\n|{r.SkipVcs}|{r.RespectIgnoreFiles}", paths, r.SkipVcs, r.RespectIgnoreFiles);
                 })];
             }
 
@@ -218,13 +219,13 @@ public sealed class Watcher : BackgroundService
             lock (_active) stale = [.. _active.Keys.Where(id => !wantedIds.Contains(id))];
             foreach (var id in stale) Stop(id);
 
-            foreach (var (id, signature, paths) in wanted)
+            foreach (var (id, signature, paths, skipVcs, respect) in wanted)
             {
                 bool same;
                 lock (_active) same = _active.TryGetValue(id, out var cur) && cur.Signature == signature;
                 if (same) continue;
                 Stop(id);
-                Start(id, signature, paths);
+                Start(id, signature, paths, skipVcs, respect);
             }
         }
         finally { _syncLock.Release(); }
@@ -269,7 +270,7 @@ public sealed class Watcher : BackgroundService
         base.Dispose();
     }
 
-    private void Start(long ruleId, string signature, List<string> paths)
+    private void Start(long ruleId, string signature, List<string> paths, bool skipVcs, bool respectIgnore)
     {
         var started = new List<IRootWatcher>();
         foreach (var path in paths)
@@ -277,7 +278,14 @@ public sealed class Watcher : BackgroundService
             try
             {
                 if (!Directory.Exists(path)) continue; // volume not mounted; the reconciliation scan and next refresh cover it
-                started.Add(_watchers.Create(path, () => _debouncer.Notify(ruleId)));
+                var evaluator = new PathSkipEvaluator(path, skipVcs, respectIgnore);
+                started.Add(_watchers.Create(path, eventPath =>
+                {
+                    bool notify;
+                    try { notify = evaluator.ShouldNotify(eventPath); }
+                    catch (Exception ex) { _logger.LogDebug(ex, "Skip evaluation failed for {Path}", eventPath); notify = true; }
+                    if (notify) _debouncer.Notify(ruleId);
+                }));
             }
             catch (Exception ex)
             {

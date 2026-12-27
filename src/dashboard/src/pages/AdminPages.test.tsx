@@ -21,6 +21,7 @@ const hub: HubLike = {
 const rule = {
   id: 3, name: 'Photos', roots: [{ volumeId: 1, fsUuid: 'u', relRoot: 'pics', path: '/mnt/a/pics' }],
   includes: [], excludes: ['*.tmp'], cron: '0 2 * * *', watchEnabled: false, catchUp: false,
+  skipVcs: true, respectIgnoreFiles: true,
   encryptionMode: 'SseS3', destPrefix: 'photos', lastJob: null, nextRunUtc: null,
 };
 const settings = {
@@ -79,6 +80,29 @@ describe('admin pages', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save rule' }));
     await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url === '/api/rules')?.body).toMatchObject({
       name: 'Docs', roots: ['/mnt/a/docs'], cron: null, encryptionMode: 'SseS3',
+      skipVcs: true, respectIgnoreFiles: true,
+    }));
+  });
+
+  it('shows both scan switches on by default without the warning note', async () => {
+    setup('/rules');
+    await userEvent.click(await screen.findByRole('button', { name: 'New rule' }));
+    expect(screen.getByRole('switch', { name: 'Skip .git and other VCS folders' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Respect .gitignore, .ignore, and .dockerignore' })).toBeChecked();
+    expect(screen.queryByText('Files matched by ignore files will be backed up.')).not.toBeInTheDocument();
+  });
+
+  it('shows the warning note and sends both settings when the toggles are off', async () => {
+    const calls = setup('/rules');
+    await userEvent.click(await screen.findByRole('button', { name: 'New rule' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Docs');
+    await userEvent.type(screen.getByLabelText(/Sources/), '/mnt/a/docs');
+    await userEvent.click(screen.getByRole('switch', { name: 'Skip .git and other VCS folders' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Respect .gitignore, .ignore, and .dockerignore' }));
+    expect(screen.getByText('Files matched by ignore files will be backed up.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save rule' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url === '/api/rules')?.body).toMatchObject({
+      skipVcs: false, respectIgnoreFiles: false,
     }));
   });
 

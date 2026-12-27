@@ -172,6 +172,8 @@ public sealed class BackupJobHandler : IJobHandler
                     VolumeRootPath = root.MountPath!,
                     RelRoot = root.RelRoot,
                     Excludes = rule.Excludes,
+                    SkipVcs = rule.SkipVcs,
+                    RespectIgnoreFiles = rule.RespectIgnoreFiles,
                     Resume = resume,
                     OnWarning = w => state.Warn($"{w.RelPath}: {w.Message}"),
                     OnCheckpoint = async (sc, token) =>

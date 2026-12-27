@@ -64,6 +64,12 @@ public class BackupRule
     public EncryptionMode EncryptionMode { get; set; } = EncryptionMode.SseS3;
     public string DestPrefix { get; set; } = "";
 
+    /// <summary>Skip .git, .hg and .svn folders during scans and watching.</summary>
+    public bool SkipVcs { get; set; } = true;
+
+    /// <summary>Apply .gitignore, .ignore and .dockerignore files during scans and watching.</summary>
+    public bool RespectIgnoreFiles { get; set; } = true;
+
     public List<BackupRuleRoot> Roots { get; set; } = [];
     public List<Job> Jobs { get; set; } = [];
 }

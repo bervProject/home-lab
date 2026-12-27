@@ -5,6 +5,7 @@ import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -25,13 +26,15 @@ interface FormState {
   cron: string;
   watchEnabled: boolean;
   catchUp: boolean;
+  skipVcs: boolean;
+  respectIgnoreFiles: boolean;
   encryptionMode: EncryptionMode;
   destPrefix: string;
 }
 
 const EMPTY: FormState = {
   name: '', roots: '', includes: '', excludes: '', cron: '', watchEnabled: false, catchUp: false,
-  encryptionMode: 'SseS3', destPrefix: '',
+  skipVcs: true, respectIgnoreFiles: true, encryptionMode: 'SseS3', destPrefix: '',
 };
 
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
@@ -45,6 +48,8 @@ export function toRequest(f: FormState): RuleRequest {
     cron: f.cron.trim() === '' ? null : f.cron.trim(),
     watchEnabled: f.watchEnabled,
     catchUp: f.catchUp,
+    skipVcs: f.skipVcs,
+    respectIgnoreFiles: f.respectIgnoreFiles,
     encryptionMode: f.encryptionMode,
     destPrefix: f.destPrefix.trim(),
   };
@@ -59,6 +64,8 @@ function toForm(r: Rule): FormState {
     cron: r.cron ?? '',
     watchEnabled: r.watchEnabled,
     catchUp: r.catchUp,
+    skipVcs: r.skipVcs,
+    respectIgnoreFiles: r.respectIgnoreFiles,
     encryptionMode: r.encryptionMode,
     destPrefix: r.destPrefix,
   };
@@ -195,6 +202,19 @@ export function RulesPage() {
               onChange={(e) => set('excludes', e.target.value)}
               fullWidth
             />
+            <FormControlLabel
+              control={<Switch checked={form.skipVcs} onChange={(e) => set('skipVcs', e.target.checked)} />}
+              label="Skip .git and other VCS folders"
+            />
+            <FormControlLabel
+              control={<Switch checked={form.respectIgnoreFiles} onChange={(e) => set('respectIgnoreFiles', e.target.checked)} />}
+              label="Respect .gitignore, .ignore, and .dockerignore"
+            />
+            {!form.respectIgnoreFiles && (
+              <Alert severity="warning" role="status" sx={{ width: '100%' }}>
+                Files matched by ignore files will be backed up.
+              </Alert>
+            )}
             <TextField
               label="Schedule (cron, empty for manual only)"
               value={form.cron}

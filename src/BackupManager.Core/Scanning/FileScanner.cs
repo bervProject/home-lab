@@ -34,6 +34,12 @@ public sealed class ScanRequest
     public Func<ScanCheckpoint, CancellationToken, Task>? OnCheckpoint { get; init; }
 
     public Action<ScanWarning>? OnWarning { get; init; }
+
+    /// <summary>Skip .git, .hg and .svn folders. Default true.</summary>
+    public bool SkipVcs { get; init; } = true;
+
+    /// <summary>Apply .dockerignore, .ignore and .gitignore files found during the walk. Default true.</summary>
+    public bool RespectIgnoreFiles { get; init; } = true;
 }
 
 public sealed class ScanResult
@@ -88,7 +94,7 @@ public sealed class FileScanner
         try
         {
             run.Existing = await store.LoadAsync(request.VolumeId, relRoot, ct);
-            await run.WalkAsync(relRoot, 0, ct);
+            await run.WalkAsync(relRoot, 0, run.RootFilter, ct);
         }
         catch (OperationCanceledException)
         {
@@ -115,6 +121,7 @@ public sealed class FileScanner
     {
         private readonly GlobMatcher _excludes = new(req.Excludes, OperatingSystem.IsWindows());
         public readonly DateTime ScanStarted = scanStarted;
+        public readonly SkipFilter RootFilter = SkipFilter.Root(req.SkipVcs, req.RespectIgnoreFiles, OperatingSystem.IsWindows());
         public Dictionary<string, FileEntry> Existing = [];
         public readonly List<ScanWarning> Warnings = [];
         public ScanCheckpoint? LastCheckpoint;
@@ -123,7 +130,7 @@ public sealed class FileScanner
 
         private IScanFileSystem Fs => owner.fs;
 
-        public async Task WalkAsync(string relDir, int linkDepth, CancellationToken ct)
+        public async Task WalkAsync(string relDir, int linkDepth, SkipFilter filter, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             var resume = req.Resume?.LastCompletedDirectory;
@@ -142,6 +149,9 @@ public sealed class FileScanner
                 return;
             }
 
+            if (req.RespectIgnoreFiles)
+                filter = filter.Enter(RootRelative(relDir), ReadIgnoreFiles(relDir, children));
+
             var dirs = new List<FsEntry>();
             var files = new List<FsEntry>();
             foreach (var child in children.OrderBy(c => c.Name, StringComparer.Ordinal))
@@ -149,6 +159,7 @@ public sealed class FileScanner
                 if (child.IsLink && !req.FollowLinks) continue;
                 var childRel = Join(relDir, child.Name);
                 if (_excludes.IsExcluded(RootRelative(childRel), child.IsDirectory)) continue;
+                if (filter.IsSkipped(RootRelative(childRel), child.IsDirectory)) continue;
                 (child.IsDirectory ? dirs : files).Add(child);
             }
 
@@ -174,8 +185,34 @@ public sealed class FileScanner
                     Warn(Join(relDir, dir.Name), "Link depth limit reached; directory skipped.");
                     continue;
                 }
-                await WalkAsync(Join(relDir, dir.Name), depth, ct);
+                await WalkAsync(Join(relDir, dir.Name), depth, filter, ct);
             }
+        }
+
+        /// <summary>Reads the ignore files among the children, once, in <see cref="SkipFilter.IgnoreFileNames"/> order. Unreadable files warn and count as empty.</summary>
+        private List<IgnoreRuleSet> ReadIgnoreFiles(string relDir, IReadOnlyList<FsEntry> children)
+        {
+            var ignoreCase = OperatingSystem.IsWindows();
+            var cmp = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var result = new List<IgnoreRuleSet>();
+            foreach (var name in SkipFilter.IgnoreFileNames)
+            {
+                var entry = children.FirstOrDefault(c => !c.IsDirectory && (!c.IsLink || req.FollowLinks) && string.Equals(c.Name, name, cmp));
+                if (entry is null) continue;
+                var rel = Join(relDir, entry.Name);
+                try
+                {
+                    using var stream = Fs.OpenRead(ToAbsolute(req.VolumeRootPath, rel));
+                    using var reader = new StreamReader(stream, System.Text.Encoding.UTF8, true);
+                    result.Add(IgnoreRuleSet.Parse(reader.ReadToEnd(), ignoreCase));
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+                {
+                    Warn(rel, "Ignore file could not be read: " + ex.Message);
+                    result.Add(IgnoreRuleSet.Parse("", ignoreCase));
+                }
+            }
+            return result;
         }
 
         private FileEntry IndexFile(string relPath, FsEntry file)
@@ -273,7 +310,9 @@ public sealed class FileScanner
         }
 
         private string RootRelative(string relPath) =>
-            relRoot.Length == 0 ? relPath : relPath[(relRoot.Length + 1)..];
+            relRoot.Length == 0 ? relPath
+            : relPath.Length <= relRoot.Length ? ""
+            : relPath[(relRoot.Length + 1)..];
     }
 
     // Pre-order position of directories: compare segment by segment (ordinal); an ancestor sorts before its descendants.

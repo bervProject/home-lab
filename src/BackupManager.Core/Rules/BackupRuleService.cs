@@ -17,7 +17,9 @@ public sealed record BackupRuleInput(
     bool WatchEnabled = false,
     bool CatchUp = false,
     EncryptionMode EncryptionMode = EncryptionMode.SseS3,
-    string DestPrefix = "");
+    string DestPrefix = "",
+    bool? SkipVcs = null,
+    bool? RespectIgnoreFiles = null);
 
 /// <summary>Thrown when a Backup_Rule is rejected. <see cref="Field"/> names the offending field (e.g. "Cron", "Roots[1]").</summary>
 public sealed class RuleValidationException(string field, string message)
@@ -183,6 +185,9 @@ public sealed class BackupRuleService(
         rule.CatchUp = input.CatchUp;
         rule.EncryptionMode = input.EncryptionMode;
         rule.DestPrefix = input.DestPrefix ?? "";
+        // Null keeps the current value: true for a new rule (entity default), the stored value on update.
+        if (input.SkipVcs is { } skipVcs) rule.SkipVcs = skipVcs;
+        if (input.RespectIgnoreFiles is { } respect) rule.RespectIgnoreFiles = respect;
     }
 
     private async Task<List<BackupRuleRoot>> ResolveRootsAsync(BackupDbContext db, List<ResolvedRoot> roots, CancellationToken ct)
